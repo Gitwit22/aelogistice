@@ -62,9 +62,13 @@ test("each form renders every schema field with an error slot", () => {
   }
 });
 
-test("employee portal is not exposed on the public site yet", () => {
+test("the Client Portal link sends everyone to the Chain of Trace sign-in, nothing local", () => {
   for (const [file, html] of htmlOutputs) {
-    assert.doesNotMatch(html, /employee login|\/portal/i, file);
+    // Exactly one portal link per page, over HTTPS to the operations platform.
+    const links = [...html.matchAll(/<a class="nav-portal" href="([^"]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(links, ["https://chainoftrace.com/auth"], file);
+    // The public site itself still hosts no login or portal pages.
+    assert.doesNotMatch(html, /employee login|href="\/portal/i, file);
   }
 });
 

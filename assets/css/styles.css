@@ -61,6 +61,8 @@ nav#site-nav a:hover { color: var(--blue-text); }
 nav#site-nav a[aria-current="page"] { color: var(--blue-text); box-shadow: inset 0 -2px 0 var(--blue); }
 nav#site-nav .nav-cta { color: var(--white); background: var(--navy); padding: 10px 16px; border-radius: 4px; }
 nav#site-nav .nav-cta:hover, nav#site-nav .nav-cta[aria-current="page"] { color: var(--white); background: var(--navy-2); box-shadow: none; }
+nav#site-nav .nav-portal { color: var(--navy); border: 2px solid var(--navy); padding: 8px 14px; border-radius: 4px; }
+nav#site-nav .nav-portal:hover { color: var(--white); background: var(--navy); }
 
 /* Buttons */
 .button-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
@@ -214,7 +216,7 @@ fieldset[aria-invalid="true"] legend { color: var(--danger); }
 @media (max-width: 1099px) {
   nav#site-nav[data-enhanced="true"] { display: none; }
   nav#site-nav[data-enhanced="true"].is-open { display: flex; flex-direction: column; padding-bottom: 12px; }
-  nav#site-nav .nav-cta { text-align: center; margin-top: 8px; }
+  nav#site-nav .nav-cta, nav#site-nav .nav-portal { text-align: center; margin-top: 8px; }
 }
 @media (min-width: 600px) {
   .container { width: min(1160px, calc(100% - 48px)); }

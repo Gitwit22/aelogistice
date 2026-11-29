@@ -30,6 +30,15 @@ export const FORM_ENDPOINTS = Object.freeze({
   courierApplication: N8N_FORMS_WEBHOOK
 });
 
+// Sign-in for clients, couriers and staff. The portal runs on Chain of Trace
+// (the operations platform), not on this site; one login serves everyone and
+// each person sees only what their role allows.
+export const PORTAL = Object.freeze({
+  label: "Client Portal",
+  href: "https://chainoftrace.com/auth",
+  title: "Clients, couriers and staff sign in to the AE Logistics portal"
+});
+
 export const NAV = [
   { label: "Home", href: "/" },
   { label: "Services", href: "/services/" },

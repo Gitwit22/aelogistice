@@ -1,5 +1,5 @@
 // Shared layout, components, and HTML helpers used by every page.
-import { BUSINESS, NAV, FORM_ENDPOINTS, SERVICES, OTHER_SERVICE_OPTION } from "./content.mjs";
+import { BUSINESS, NAV, PORTAL, FORM_ENDPOINTS, SERVICES, OTHER_SERVICE_OPTION } from "./content.mjs";
 import { FORMS } from "../assets/js/forms.js";
 import { seoHead, structuredData } from "./seo.mjs";
 
@@ -154,6 +154,7 @@ const header = (path) => {
       <button class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false" hidden>Menu <span aria-hidden="true">☰</span></button>
       <nav id="site-nav" aria-label="Main navigation">
           ${links}
+          <a class="nav-portal" href="${esc(PORTAL.href)}" title="${esc(PORTAL.title)}">${esc(PORTAL.label)}</a>
           <a class="nav-cta" href="/request-service/"${ctaCurrent}>Request Service</a>
       </nav>
     </div>
