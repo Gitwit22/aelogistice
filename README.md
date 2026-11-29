@@ -4,7 +4,7 @@ Public website for **AE Logistics, LLC** (All Encompass Logistics), a Detroit / 
 
 Plain HTML, CSS, and vanilla JavaScript with **zero dependencies**. Pages are generated from shared content and layout by a small Node script, and the generated HTML is **committed**, so Cloudflare Pages still deploys the repository root with no build command.
 
-> Sign-in lives on **Chain of Trace** (https://chainoftrace.com), the operations platform. The top nav's **Client Portal** button (`PORTAL` in `src/content.mjs`) links there; clients, couriers and staff share one login. This site hosts no login pages itself.
+> Sign-in lives on **Chain of Trace** (https://chain-of-care.itstheplugllc.workers.dev), the operations platform. The top nav's **Client Portal** button (`PORTAL` in `src/content.mjs`) links there; clients, couriers and staff share one login. This site hosts no login pages itself.
 
 ## Structure
 

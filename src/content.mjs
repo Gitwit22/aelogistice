@@ -35,7 +35,7 @@ export const FORM_ENDPOINTS = Object.freeze({
 // each person sees only what their role allows.
 export const PORTAL = Object.freeze({
   label: "Client Portal",
-  href: "https://chainoftrace.com/auth",
+  href: "https://chain-of-care.itstheplugllc.workers.dev/auth",
   title: "Clients, couriers and staff sign in to the AE Logistics portal"
 });
 

@@ -66,7 +66,7 @@ test("the Client Portal link sends everyone to the Chain of Trace sign-in, nothi
   for (const [file, html] of htmlOutputs) {
     // Exactly one portal link per page, over HTTPS to the operations platform.
     const links = [...html.matchAll(/<a class="nav-portal" href="([^"]+)"/g)].map((m) => m[1]);
-    assert.deepEqual(links, ["https://chainoftrace.com/auth"], file);
+    assert.deepEqual(links, ["https://chain-of-care.itstheplugllc.workers.dev/auth"], file);
     // The public site itself still hosts no login or portal pages.
     assert.doesNotMatch(html, /employee login|href="\/portal/i, file);
   }
