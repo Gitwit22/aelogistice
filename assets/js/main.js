@@ -119,9 +119,24 @@ const rosterErrorTarget = (roster, message) => {
 const setupRosters = (formElement) => {
   formElement.querySelectorAll("[data-roster]").forEach((roster) => {
     const sync = () => syncRoster(formElement, roster);
-    for (const name of [roster.dataset.showField, roster.dataset.countField]) {
-      formElement.elements[name].addEventListener("input", sync);
-      formElement.elements[name].addEventListener("change", sync);
+    const showField = formElement.elements[roster.dataset.showField];
+    const countField = formElement.elements[roster.dataset.countField];
+    // Entering a count implies "yes": answer the still-unanswered question for the
+    // applicant so the rows appear. An explicit other answer (e.g. "No") is left alone.
+    const countEntered = () => {
+      const count = Number(countField.value);
+      const yesOption = [...showField.options].some((option) => option.value === roster.dataset.showValue);
+      if (!showField.value && yesOption && Number.isInteger(count) && count >= 1) {
+        showField.value = roster.dataset.showValue;
+        showField.removeAttribute("aria-invalid");
+        const error = document.getElementById(`${showField.id}-error`);
+        if (error) error.textContent = "";
+      }
+      sync();
+    };
+    for (const field of [showField, countField]) {
+      field.addEventListener("input", field === countField ? countEntered : sync);
+      field.addEventListener("change", field === countField ? countEntered : sync);
     }
     // form.reset() clears the controls after the event fires, so re-sync on the next tick.
     formElement.addEventListener("reset", () => setTimeout(sync));
