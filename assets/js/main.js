@@ -112,8 +112,10 @@ const setStatus = (formElement, message, state, includeFallback = false) => {
 const resolveEndpoint = (raw) => {
   if (!raw) return null;
   try {
-    const url = new URL(raw);
-    if (url.protocol !== "https:" || url.username || url.password) return null;
+    // Relative endpoints (e.g. "/api/submit") resolve against this site.
+    const url = new URL(raw, window.location.origin);
+    if (url.username || url.password) return null;
+    if (url.origin !== window.location.origin && url.protocol !== "https:") return null;
     return url;
   } catch {
     return null;

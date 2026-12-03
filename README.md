@@ -10,12 +10,14 @@ Plain HTML, CSS, and vanilla JavaScript with **zero dependencies**. Pages are ge
 
 | Path | Purpose |
 | --- | --- |
-| `src/content.mjs` | **Edit here.** Business details, form webhook URLs, nav, services, industries, owners, testimonials, courier expectations. |
+| `src/content.mjs` | **Edit here.** Business details, form endpoints + n8n webhook URL, nav, services, industries, owners, testimonials, courier expectations. |
 | `src/seo.mjs` | **SEO config.** Titles, social image, verification tokens, and JSON-LD structured data builders. |
 | `src/layout.mjs` | Shared head, header, footer, CTA band, and form renderer. |
 | `src/pages/*.mjs` | One file per page (home, services, industries, about, safety-compliance, become-a-courier, request-service, contact, 404). |
 | `assets/js/forms.js` | Form schemas + validation + payload builder. Single source of truth used by the build, the browser, and tests. |
 | `assets/js/main.js` | Browser behavior: mobile nav, logo fallbacks, form submission. |
+| `functions/api/submit.js` + `src/submit-handler.mjs` | Pages Function at `POST /api/submit`: saves each submission to D1, then forwards it to n8n. |
+| `db/schema.sql` | D1 schema for saved submissions. |
 | `assets/css/styles.css` | Mobile-first styles using the brand palette. |
 | `assets/img/` | Brand assets cropped from the supplied artwork (logos, badge, icons, van photo, OG image, favicon). |
 | `scripts/build.mjs` | Generator. Writes `index.html`, `*/index.html`, `404.html`, `sitemap.xml`, `robots.txt`. |
@@ -46,7 +48,28 @@ In `src/content.mjs`:
 
 ## Forms and webhooks
 
-Three forms post to public HTTPS webhooks (e.g. n8n) configured in `FORM_ENDPOINTS`:
+Three forms post to this site's own Pages Function at `/api/submit` (configured in `FORM_ENDPOINTS`). The function:
+
+1. Rebuilds the payload from the form schema (extra fields are dropped) and re-runs the validation rules. Mismatches are **recorded** in `validation_errors`, not rejected, so a real customer is never turned away by a rule drift. Unknown `formType`, wrong encoding, malformed or oversized bodies are rejected (4xx) and not stored.
+2. **Saves the submission to D1** (`SUBMISSIONS_DB`, table `submissions`) and the optional resume to R2 (`RESUMES`, key `resumes/<id>/<filename>`).
+3. Forwards the same payload to the n8n workflow (`N8N_FORMS_WEBHOOK`), which emails the team, and records the result on the row: `forward_status` = `sent` / `failed` (with `forward_http_status`, `forward_error`) / `skipped`.
+
+Once a submission is saved the visitor sees success even if n8n or Gmail fails — the data is safe in D1. If D1 is unavailable, the function falls back to the old behavior and reports success only when n8n returns 2xx.
+
+| Binding / variable | Where | Purpose |
+| --- | --- | --- |
+| `SUBMISSIONS_DB` | Production | D1 database `ae-website-submissions` (schema: `db/schema.sql`). |
+| `RESUMES` | Production | Private R2 bucket `ae-website-resumes` for courier resumes. |
+| `FORWARD_TO_N8N=true` | Production only | Forward to n8n. Previews have no bindings, so their forms answer 503 and never send real emails. |
+
+**Find submissions that did not reach the team's inbox** (Cloudflare dashboard → D1 → `ae-website-submissions` → Console):
+
+```sql
+SELECT received_at, form_type, name, email, phone, forward_status, forward_error
+FROM submissions WHERE forward_status != 'sent' ORDER BY received_at DESC;
+```
+
+Form encodings:
 
 | Form | Page | Config key | Encoding |
 | --- | --- | --- | --- |
@@ -54,7 +77,7 @@ Three forms post to public HTTPS webhooks (e.g. n8n) configured in `FORM_ENDPOIN
 | Contact / business inquiry | `/contact/` | `contact` | `application/json` |
 | Courier application | `/become-a-courier/` | `courierApplication` | `multipart/form-data` (optional `resume` file part) |
 
-**While an endpoint is empty, that form does not submit.** It shows an error with the phone/email fallback instead of a false success message. The webhook URLs are visible to visitors — never embed credentials. Add each webhook's exact origin to `connect-src` in `_headers` (no wildcards).
+**While an endpoint is empty, that form does not submit.** It shows an error with the phone/email fallback instead of a false success message. Browsers only talk to this site (`connect-src 'self'` in `_headers`); n8n is called server-side, so its allowed-origins setting no longer affects the forms.
 
 ### Payload contract
 
@@ -80,16 +103,15 @@ Courier fields: `name, email, phone, city, driversLicenseStatus, hasVehicle, veh
 
 Browser rules (see `forms.js`): required fields, email-or-phone for service/contact forms, preferred contact method must match a provided detail, option lists, max lengths, vehicle year range, driver count (1–500, required only when `hasDrivers` is "Yes, I have drivers working under me"), resume type/size. **Browser validation is not a security boundary — revalidate everything server-side.**
 
-### What the webhook workflows must do
+### What the n8n workflow must do
 
-The website does not store submissions itself. Until the operations portal exists, each n8n workflow is responsible for:
+The website now keeps its own copy of every submission in D1. The n8n workflow is still responsible for:
 
 1. Revalidating input (same rules + limits), rate limiting, and spam control.
-2. **Storing** the submission (e.g. n8n Data Table / database) — service requests and courier applications are review queues; applicants are never auto-approved.
+2. **Storing** the submission in its review queue (n8n Data Table `ae_website_submissions`) — service requests and courier applications are review queues; applicants are never auto-approved.
 3. **Emailing a notification to `aelogisticsdet@gmail.com`** using credentials stored in n8n, never in this repo.
 4. For courier applications: validating the resume type/size again and storing the file privately.
-5. CORS: answer `OPTIONS` preflight for `POST` + `Content-Type` and include `Access-Control-Allow-Origin` for `https://aelogistics.us` and `https://www.aelogistics.us` on all responses (including errors). No cookies are sent.
-6. Returning **2xx only after the submission is stored**; non-2xx otherwise. Avoid redirects.
+5. Returning **2xx only after the submission is stored**; non-2xx otherwise. Avoid redirects.
 
 The browser prevents double submits, times out after 20 s, keeps entries on failure, and resets the form only after a confirmed 2xx. A timeout can occur after the server accepted a request, so the error message tells users to check before resubmitting time-sensitive requests. Form data is never logged or stored in the browser.
 
@@ -111,6 +133,6 @@ Unchanged: framework preset **None**, **empty build command**, output directory 
 
 ### Launch checks
 
-- Configure webhook URLs + `_headers` CSP together; verify response headers on the deployed site.
+- Keep the Pages production bindings above in place; verify response headers on the deployed site.
 - Submit each form for real: success (2xx), rejection (non-2xx), and network failure; confirm the record is stored and the email arrives.
 - Check mobile navigation, keyboard focus, and no horizontal overflow.
