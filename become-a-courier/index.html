@@ -162,6 +162,12 @@
               <input id="courierApplication-driverCount" name="driverCount" aria-describedby="courierApplication-driverCount-error" type="number" inputmode="numeric" min="1" max="500" step="1">
               <span class="field-error" id="courierApplication-driverCount-error"></span>
             </div>
+            <fieldset class="field full-width roster" id="courierApplication-drivers" data-roster="drivers" data-count-field="driverCount" data-max-rows="20" data-show-field="hasDrivers" data-show-value="Yes, I have drivers working under me" aria-describedby="courierApplication-drivers-hint courierApplication-drivers-error" hidden>
+              <legend>Your drivers</legend>
+              <div class="roster-rows"></div>
+              <p class="field-help roster-overflow" hidden>Showing the first 20. Please list any other drivers in Additional notes.</p>
+              <span class="field-help" id="courierApplication-drivers-hint">Optional. Add each driver&#39;s name and email so we can reach them.</span><span class="field-error" id="courierApplication-drivers-error"></span>
+            </fieldset>
             <div class="field">
               <label for="courierApplication-insuranceStatus">Auto insurance status *</label>
               <select id="courierApplication-insuranceStatus" name="insuranceStatus" aria-describedby="courierApplication-insuranceStatus-error" required><option value="">Select…</option><option value="Currently insured">Currently insured</option><option value="Not currently insured">Not currently insured</option></select>

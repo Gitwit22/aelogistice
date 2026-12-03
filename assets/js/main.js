@@ -47,6 +47,88 @@ document.querySelectorAll("[data-year]").forEach((element) => {
 });
 
 /* ---------- Forms ---------- */
+
+/* Roster fields: one name + email row per person, following a count field (e.g. drivers). */
+const rosterFor = (formElement, name) => formElement.querySelector(`[data-roster="${name}"]`);
+
+const readRosterRows = (formElement, name) => {
+  const roster = rosterFor(formElement, name);
+  if (!roster || roster.hidden) return [];
+  return [...roster.querySelectorAll(".roster-row")].map((row) => ({
+    name: row.querySelector('[data-part="name"]').value.trim(),
+    email: row.querySelector('[data-part="email"]').value.trim()
+  }));
+};
+
+const buildRosterRow = (roster, index, previous = { name: "", email: "" }) => {
+  const baseId = `${roster.id}-${index}`;
+  const row = document.createElement("div");
+  row.className = "roster-row";
+  const heading = document.createElement("p");
+  heading.className = "roster-index";
+  heading.textContent = `Driver ${index + 1}`;
+  row.append(heading);
+  for (const [part, label, type, max, autocomplete] of [["name", "Name", "text", 150, "off"], ["email", "Email", "email", 254, "off"]]) {
+    const wrapper = document.createElement("div");
+    const labelElement = document.createElement("label");
+    labelElement.htmlFor = `${baseId}-${part}`;
+    labelElement.textContent = label;
+    const visuallyHidden = document.createElement("span");
+    visuallyHidden.className = "visually-hidden";
+    visuallyHidden.textContent = ` for driver ${index + 1}`;
+    labelElement.append(visuallyHidden);
+    const input = document.createElement("input");
+    input.id = `${baseId}-${part}`;
+    input.type = type;
+    input.maxLength = max;
+    input.autocomplete = autocomplete;
+    input.dataset.part = part;
+    input.value = previous[part] || "";
+    wrapper.append(labelElement, input);
+    row.append(wrapper);
+  }
+  return row;
+};
+
+// Shows the roster only while its condition matches, with one row per counted person
+// (capped at data-max-rows). Values already typed are kept when the count changes.
+const syncRoster = (formElement, roster) => {
+  const showField = formElement.elements[roster.dataset.showField];
+  const countField = formElement.elements[roster.dataset.countField];
+  const maxRows = Number(roster.dataset.maxRows);
+  const count = Number(countField.value);
+  const active = showField.value === roster.dataset.showValue && Number.isInteger(count) && count >= 1;
+  const rowsContainer = roster.querySelector(".roster-rows");
+  const previous = readRosterRows(formElement, roster.dataset.roster);
+  const wanted = active ? Math.min(count, maxRows) : 0;
+  roster.hidden = !active;
+  roster.querySelector(".roster-overflow").hidden = !(active && count > maxRows);
+  if (rowsContainer.children.length === wanted) return;
+  rowsContainer.replaceChildren(...Array.from({ length: wanted }, (_, index) => buildRosterRow(roster, index, previous[index])));
+};
+
+// Roster messages start with "Driver N:"; focus that row's email or name input.
+const rosterErrorTarget = (roster, message) => {
+  const rows = roster.querySelectorAll(".roster-row");
+  const match = /^Driver (\d+):/.exec(message || "");
+  const row = match ? rows[Number(match[1]) - 1] : null;
+  if (!row) return roster.querySelector("input");
+  return row.querySelector(/email/i.test(message) ? '[data-part="email"]' : '[data-part="name"]');
+};
+
+const setupRosters = (formElement) => {
+  formElement.querySelectorAll("[data-roster]").forEach((roster) => {
+    const sync = () => syncRoster(formElement, roster);
+    for (const name of [roster.dataset.showField, roster.dataset.countField]) {
+      formElement.elements[name].addEventListener("input", sync);
+      formElement.elements[name].addEventListener("change", sync);
+    }
+    // form.reset() clears the controls after the event fires, so re-sync on the next tick.
+    formElement.addEventListener("reset", () => setTimeout(sync));
+    sync();
+  });
+};
+
 const readValues = (formElement, schema) => {
   const values = {};
   for (const field of schema.fields) {
@@ -54,6 +136,8 @@ const readValues = (formElement, schema) => {
       values[field.name] = [...formElement.querySelectorAll(`input[name="${field.name}"]:checked`)].map((box) => box.value);
     } else if (field.type === "file") {
       values[field.name] = formElement.elements[field.name].files[0] || null;
+    } else if (field.type === "roster") {
+      values[field.name] = readRosterRows(formElement, field.name);
     } else {
       values[field.name] = formElement.elements[field.name].value.trim();
     }
@@ -76,7 +160,7 @@ const showErrors = (formElement, formType, schema, errors) => {
     const message = errors[field.name] || "";
     const errorElement = document.getElementById(`${formType}-${field.name}-error`);
     if (errorElement) errorElement.textContent = message;
-    const control = field.type === "checkboxes" ? document.getElementById(`${formType}-${field.name}`) : formElement.elements[field.name];
+    const control = field.type === "checkboxes" || field.type === "roster" ? document.getElementById(`${formType}-${field.name}`) : formElement.elements[field.name];
     if (message) control.setAttribute("aria-invalid", "true");
     else control.removeAttribute("aria-invalid");
   }
@@ -85,7 +169,10 @@ const showErrors = (formElement, formType, schema, errors) => {
 const focusFirstError = (formElement, formType, schema, errors) => {
   const first = schema.fields.find((field) => errors[field.name]);
   if (!first) return;
-  const target = first.type === "checkboxes" ? formElement.querySelector(`input[name="${first.name}"]`) : formElement.elements[first.name];
+  const target =
+    first.type === "checkboxes" ? formElement.querySelector(`input[name="${first.name}"]`)
+    : first.type === "roster" ? rosterErrorTarget(rosterFor(formElement, first.name), errors[first.name])
+    : formElement.elements[first.name];
   target.focus();
 };
 
@@ -146,6 +233,7 @@ document.querySelectorAll("form[data-form]").forEach((formElement) => {
   let sending = false;
 
   if (formType === "serviceRequest") preselectFromQuery(formElement);
+  setupRosters(formElement);
 
   formElement.addEventListener("submit", async (event) => {
     event.preventDefault();

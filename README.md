@@ -99,9 +99,11 @@ Service request example:
 ```
 
 Contact fields: `name, companyName, email, phone, inquiryType, message`.
-Courier fields: `name, email, phone, city, driversLicenseStatus, hasVehicle, vehicleYear, vehicleMakeModel, vehicleTypes, hasDrivers, driverCount, insuranceStatus, workInterest, availability, experience, notes` + optional file part `resume` (PDF/DOC/DOCX, ≤ 5 MB).
+Courier fields: `name, email, phone, city, driversLicenseStatus, hasVehicle, vehicleYear, vehicleMakeModel, vehicleTypes, hasDrivers, driverCount, drivers, insuranceStatus, workInterest, availability, experience, notes` + optional file part `resume` (PDF/DOC/DOCX, ≤ 5 MB).
 
-Browser rules (see `forms.js`): required fields, email-or-phone for service/contact forms, preferred contact method must match a provided detail, option lists, max lengths, vehicle year range, driver count (1–500, required only when `hasDrivers` is "Yes, I have drivers working under me"), resume type/size. **Browser validation is not a security boundary — revalidate everything server-side.**
+`drivers` is a JSON array string of `{ "name", "email" }` (or `""`), e.g. `[{"name":"Ann Lee","email":"ann@example.com"}]`. The form shows one optional row per driver once `hasDrivers` is "Yes, I have drivers working under me" and `driverCount` is set (up to 20 rows; larger fleets use Additional notes). Emails that are entered must be valid. It is always `""` when the applicant has no drivers.
+
+Browser rules (see `forms.js`): required fields, email-or-phone for service/contact forms, preferred contact method must match a provided detail, option lists, max lengths, vehicle year range, driver count (1–500, required only when `hasDrivers` is "Yes, I have drivers working under me"), driver roster (≤ 20 rows; names ≤ 150 chars; emails valid when entered), resume type/size. **Browser validation is not a security boundary — revalidate everything server-side.**
 
 ### What the n8n workflow must do
 

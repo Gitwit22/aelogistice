@@ -16,7 +16,7 @@
 //   FORWARD_TO_N8N  "true" to forward to n8n. Set on production only, so preview
 //                   deployments never send real notification emails.
 
-import { FORMS, validateForm, buildPayload, validateResume, RESUME_RULES } from "../assets/js/forms.js";
+import { FORMS, validateForm, buildPayload, validateResume, cleanRoster, RESUME_RULES } from "../assets/js/forms.js";
 import { BUSINESS, SERVICES, OTHER_SERVICE_OPTION, N8N_FORMS_WEBHOOK } from "./content.mjs";
 
 const MAX_JSON_BYTES = 64 * 1024;
@@ -62,6 +62,17 @@ function toValues(schema, raw) {
       values[field.name] = typeof value === "string" ? value.split(", ").map((item) => item.trim()).filter(Boolean) : [];
     } else if (field.type === "file") {
       values[field.name] = value && typeof value === "object" && typeof value.arrayBuffer === "function" && value.size > 0 ? value : null;
+    } else if (field.type === "roster") {
+      // Sent as a JSON array string; anything unparseable is treated as no rows.
+      let rows = [];
+      if (typeof value === "string" && value) {
+        try {
+          rows = JSON.parse(value);
+        } catch {
+          rows = [];
+        }
+      }
+      values[field.name] = cleanRoster(rows);
     } else {
       values[field.name] = typeof value === "string" ? value.trim() : "";
     }

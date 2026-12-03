@@ -198,7 +198,8 @@ test("courier applications forward as multipart with the resume, and store the r
   const fields = {
     formType: "courierApplication", sourcePage: "/become-a-courier/", name: "Sam Driver", email: "sam@example.com", phone: "313-555-0102",
     city: "Detroit", driversLicenseStatus: "Valid driver's license", hasVehicle: "Yes", vehicleYear: "2019", vehicleMakeModel: "Ford Transit",
-    vehicleTypes: "Cargo van, Box truck", hasDrivers: "No, just me", driverCount: "", insuranceStatus: "Currently insured", workInterest: "Either",
+    vehicleTypes: "Cargo van, Box truck", hasDrivers: "Yes, I have drivers working under me", driverCount: "2",
+    drivers: JSON.stringify([{ name: "Ann Lee", email: "ann@example.com" }, { name: "Bo", email: "" }]), insuranceStatus: "Currently insured", workInterest: "Either",
     availability: "Weekday mornings, Weekends", experience: "", notes: ""
   };
   for (const [key, value] of Object.entries(fields)) form.append(key, value);
@@ -219,6 +220,8 @@ test("courier applications forward as multipart with the resume, and store the r
   const sent = n8n.calls[0].init.body;
   assert.ok(sent instanceof FormData);
   assert.equal(sent.get("vehicleTypes"), "Cargo van, Box truck");
+  assert.deepEqual(JSON.parse(sent.get("drivers")), [{ name: "Ann Lee", email: "ann@example.com" }, { name: "Bo", email: "" }]);
+  assert.deepEqual(JSON.parse(JSON.parse(row.payload_json).drivers), [{ name: "Ann Lee", email: "ann@example.com" }, { name: "Bo", email: "" }]);
   assert.equal(sent.get("resume").name, "My Resume.pdf");
   assert.equal(sent.get("resume").size, 1024);
 });
@@ -236,3 +239,29 @@ test("CSP only allows same-origin form submissions", async () => {
   assert.match(headers, /connect-src 'self';/);
   assert.doesNotMatch(headers, /n8n\.cloud/);
 });
+
+test("an invalid or malformed driver roster is recorded for review, never rejected", async () => {
+  const db = fakeD1();
+  const n8n = fakeFetch(() => new Response(null, { status: 200 }));
+  const build = (drivers) => {
+    const form = new FormData();
+    const fields = {
+      formType: "courierApplication", sourcePage: "/become-a-courier/", name: "Sam", email: "sam@example.com", phone: "313-555-0102", city: "Detroit",
+      driversLicenseStatus: "Valid driver's license", hasVehicle: "Yes", vehicleYear: "", vehicleMakeModel: "", vehicleTypes: "Cargo van",
+      hasDrivers: "Yes, I have drivers working under me", driverCount: "1", drivers, insuranceStatus: "Currently insured", workInterest: "Either",
+      availability: "Weekends", experience: "", notes: ""
+    };
+    for (const [key, value] of Object.entries(fields)) form.append(key, value);
+    return new Request("https://aelogistics.us/api/submit", { method: "POST", body: form });
+  };
+  const env = { SUBMISSIONS_DB: db, FORWARD_TO_N8N: "true" };
+
+  const bad = await handleSubmission(build(JSON.stringify([{ name: "Ann", email: "nope" }])), env, deps(n8n.impl, { randomId: () => "bad" }));
+  assert.equal(bad.status, 200);
+  assert.match(JSON.parse(db.rows.get("bad").validation_errors).drivers, /Driver 1/);
+
+  const junk = await handleSubmission(build("{not json"), env, deps(n8n.impl, { randomId: () => "junk" }));
+  assert.equal(junk.status, 200);
+  assert.equal(JSON.parse(db.rows.get("junk").payload_json).drivers, "");
+});
+

@@ -9,6 +9,11 @@ export const CONTACT_METHODS = ["Email", "Phone", "Either"];
 // Lets fleet operators / owners with drivers identify themselves on the courier application.
 export const HAS_DRIVERS_YES = "Yes, I have drivers working under me";
 
+// Driver rows shown on the courier application; larger fleets list the rest in Additional notes.
+export const ROSTER_MAX_ROWS = 20;
+export const ROSTER_NAME_MAX = 150;
+export const ROSTER_EMAIL_MAX = 254;
+
 export const RESUME_RULES = Object.freeze({
   maxBytes: 5 * 1024 * 1024,
   extensions: [".pdf", ".doc", ".docx"],
@@ -21,13 +26,18 @@ export const RESUME_RULES = Object.freeze({
 
 /*
  * Field options:
- *   type      text | email | tel | date | number | select | textarea | checkboxes | file
+ *   type      text | email | tel | date | number | select | textarea | checkboxes | file | roster
  *   required  boolean
  *   requiredIf { field, value } — required only when another field has exactly that value
  *   max       maximum string length (or max number for type "number")
  *   rangeNoun noun used in the number range error, e.g. "a year" (default "a whole number")
  *   options   fixed option list; "services" means the select is filled from site content
  *   full      span both grid columns
+ *
+ * Roster fields (type "roster") collect one { name, email } row per person. The number of
+ * rows follows another number field (countField), capped at maxRows, and the roster only
+ * applies while showIf matches. Rows are optional; emails that are entered must be valid.
+ * The payload carries the rows as a JSON string ("" when there are none).
  */
 export const FORMS = Object.freeze({
   serviceRequest: {
@@ -81,6 +91,7 @@ export const FORMS = Object.freeze({
       { name: "vehicleTypes", label: "Vehicle type(s)", type: "checkboxes", options: ["Car / sedan", "SUV / minivan", "Pickup truck", "Cargo van", "Sprinter / high-roof van", "Box truck", "Other"], full: true, hint: "Select all that apply, including vehicles your drivers use." },
       { name: "hasDrivers", label: "Do you have drivers working under you?", type: "select", required: true, options: ["No, just me", HAS_DRIVERS_YES] },
       { name: "driverCount", label: "If yes, how many drivers?", type: "number", min: 1, max: 500, requiredIf: { field: "hasDrivers", value: HAS_DRIVERS_YES } },
+      { name: "drivers", label: "Your drivers", type: "roster", countField: "driverCount", maxRows: ROSTER_MAX_ROWS, showIf: { field: "hasDrivers", value: HAS_DRIVERS_YES }, full: true, hint: "Optional. Add each driver's name and email so we can reach them." },
       { name: "insuranceStatus", label: "Auto insurance status", type: "select", required: true, options: ["Currently insured", "Not currently insured"] },
       { name: "workInterest", label: "Interested in", type: "select", required: true, options: ["Employee", "Independent contractor", "Either"] },
       { name: "availability", label: "Availability", type: "checkboxes", required: true, options: ["Weekday mornings", "Weekday afternoons", "Weekday evenings", "Weekends", "On-call / STAT"], full: true },
@@ -97,6 +108,31 @@ const fileExtension = (filename) => {
   const dot = filename.lastIndexOf(".");
   return dot === -1 ? "" : filename.slice(dot).toLowerCase();
 };
+
+// A roster only applies while its showIf condition matches (e.g. "has drivers" = yes).
+export const rosterApplies = (field, values) => !field.showIf || values[field.showIf.field] === field.showIf.value;
+
+// Normalizes roster input to trimmed { name, email } rows and drops rows left completely empty.
+export function cleanRoster(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((row) => row && typeof row === "object")
+    .map((row) => ({ name: typeof row.name === "string" ? row.name.trim() : "", email: typeof row.email === "string" ? row.email.trim() : "" }))
+    .filter((row) => row.name || row.email);
+}
+
+function validateRoster(field, value) {
+  const rows = Array.isArray(value) ? value : [];
+  if (rows.length > field.maxRows) return `List up to ${field.maxRows} people here; add any others in Additional notes.`;
+  for (const [index, row] of rows.entries()) {
+    const name = typeof row?.name === "string" ? row.name.trim() : "";
+    const email = typeof row?.email === "string" ? row.email.trim() : "";
+    const label = `Driver ${index + 1}`;
+    if (name.length > ROSTER_NAME_MAX) return `${label}: use ${ROSTER_NAME_MAX} characters or fewer for the name.`;
+    if (email.length > ROSTER_EMAIL_MAX || (email && !EMAIL_PATTERN.test(email))) return `${label}: enter a valid email address.`;
+  }
+  return "";
+}
 
 export function validateResume(file) {
   if (!file) return "";
@@ -127,6 +163,11 @@ export function validateForm(form, values, optionSets = {}) {
     }
     if (field.type === "file") {
       const message = validateResume(value || null);
+      if (message) errors[field.name] = message;
+      continue;
+    }
+    if (field.type === "roster") {
+      const message = rosterApplies(field, values) ? validateRoster(field, value) : "";
       if (message) errors[field.name] = message;
       continue;
     }
@@ -165,14 +206,20 @@ export function validateForm(form, values, optionSets = {}) {
 
 /**
  * Builds the JSON payload sent to the webhook. Every schema field is always present
- * as a string ("" when empty; checkbox groups are joined with ", "). Files are sent
- * separately as multipart parts and are never included here.
+ * as a string ("" when empty; checkbox groups are joined with ", "; rosters are a JSON
+ * array of { name, email }). Files are sent separately as multipart parts and are never
+ * included here.
  */
 export function buildPayload(formType, form, values, pagePath) {
   const payload = { formType, sourcePage: pagePath };
   for (const field of form.fields) {
     if (field.type === "file") continue;
     const value = values[field.name];
+    if (field.type === "roster") {
+      const rows = rosterApplies(field, values) ? cleanRoster(value) : [];
+      payload[field.name] = rows.length ? JSON.stringify(rows) : "";
+      continue;
+    }
     payload[field.name] = Array.isArray(value) ? value.join(", ") : typeof value === "string" ? value : "";
   }
   return payload;
