@@ -17,17 +17,20 @@ export const BUSINESS = Object.freeze({
   logoTagline: "Delivering What Matters."
 });
 
-// Public HTTPS webhook URLs (for example n8n) that receive form submissions.
-// These URLs are visible to visitors — never embed credentials. Each origin must also be
-// added to connect-src in _headers. An empty URL keeps the form from submitting and shows
-// the phone/email fallback instead of a false success message.
-// All three forms share one n8n workflow ("AE Logistics – Website Form Submissions"),
-// which routes on the payload's formType.
-const N8N_FORMS_WEBHOOK = "https://nxtlvl.app.n8n.cloud/webhook/ae-website-submissions";
+// n8n workflow ("AE Logistics – Website Form Submissions") that emails the team. It routes
+// on the payload's formType. Only the server-side handler (src/submit-handler.mjs) calls it;
+// browsers never contact n8n directly. Never embed credentials in this URL.
+export const N8N_FORMS_WEBHOOK = "https://nxtlvl.app.n8n.cloud/webhook/ae-website-submissions";
+
+// Where each form posts. "/api/submit" is this site's own Pages Function, which saves the
+// submission to D1 first and then forwards it to N8N_FORMS_WEBHOOK — so a failed email
+// never loses a submission, and no cross-origin (CORS) request is involved.
+// An empty value keeps the form from submitting and shows the phone/email fallback.
+const SUBMIT_ENDPOINT = "/api/submit";
 export const FORM_ENDPOINTS = Object.freeze({
-  serviceRequest: N8N_FORMS_WEBHOOK,
-  contact: N8N_FORMS_WEBHOOK,
-  courierApplication: N8N_FORMS_WEBHOOK
+  serviceRequest: SUBMIT_ENDPOINT,
+  contact: SUBMIT_ENDPOINT,
+  courierApplication: SUBMIT_ENDPOINT
 });
 
 // Sign-in for clients, couriers and staff. The portal runs on Chain of Trace

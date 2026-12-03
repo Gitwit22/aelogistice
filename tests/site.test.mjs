@@ -72,12 +72,22 @@ test("the Client Portal link sends everyone to the Chain of Trace sign-in, nothi
   }
 });
 
-test("configured form endpoints are HTTPS without credentials", () => {
+test("configured form endpoints are same-site paths or HTTPS without credentials", () => {
   for (const [type, url] of Object.entries(FORM_ENDPOINTS)) {
     if (!url) continue;
+    if (url.startsWith("/")) {
+      assert.ok(!url.startsWith("//"), `${type} must not be protocol-relative`);
+      continue;
+    }
     const parsed = new URL(url);
     assert.equal(parsed.protocol, "https:", type);
     assert.equal(parsed.username + parsed.password, "", type);
+  }
+});
+
+test("every form posts to the site's own submission function", () => {
+  for (const type of ["serviceRequest", "contact", "courierApplication"]) {
+    assert.equal(FORM_ENDPOINTS[type], "/api/submit", type);
   }
 });
 

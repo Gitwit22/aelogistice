@@ -1,18 +1,22 @@
-# WEBHOOK CSP CONFIGURATION: add the exact HTTPS n8n origin after 'self' in
-# connect-src below, e.g. https://YOUR-N8N-HOST. Never add a wildcard.
-# Keep these origins in sync with FORM_ENDPOINTS in src/content.mjs (all three forms).
+# CSP: forms post to this site's own /api/submit (FORM_ENDPOINTS in src/content.mjs),
+# which forwards to n8n server-side, so connect-src needs only 'self'. If a form is ever
+# pointed at another origin again, add that exact HTTPS origin here. Never add a wildcard.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self'; connect-src 'self' https://nxtlvl.app.n8n.cloud; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; upgrade-insecure-requests
 
 # SEO / INDEXING: repository source files are publicly served by Pages but are not
 # website content — keep them out of search results.
 /src/*
   X-Robots-Tag: noindex, nofollow
 /scripts/*
+  X-Robots-Tag: noindex, nofollow
+/functions/*
+  X-Robots-Tag: noindex, nofollow
+/db/*
   X-Robots-Tag: noindex, nofollow
 /tests/*
   X-Robots-Tag: noindex, nofollow
