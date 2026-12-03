@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FORMS, validateForm, buildPayload, validateResume, RESUME_RULES, HAS_DRIVERS_YES } from "../assets/js/forms.js";
+import { FORMS, validateForm, buildPayload, validateResume, RESUME_RULES, HAS_DRIVERS_YES, ROSTER_MAX_ROWS } from "../assets/js/forms.js";
 
 const SERVICES = ["Medical Courier Services", "Other / not sure"];
 
@@ -116,3 +116,36 @@ test("every form schema has unique field names and no reserved names", () => {
     for (const reserved of ["website", "formType", "sourcePage"]) assert.ok(!names.includes(reserved), `${type}: ${reserved}`);
   }
 });
+
+const courierBase = {
+  name: "Sam", email: "sam@example.com", phone: "313-555-0102", city: "Detroit", driversLicenseStatus: "Valid driver's license",
+  hasVehicle: "Yes", vehicleYear: "", vehicleMakeModel: "", vehicleTypes: ["Cargo van"], hasDrivers: HAS_DRIVERS_YES, driverCount: "2",
+  insuranceStatus: "Currently insured", workInterest: "Either", availability: ["Weekends"], experience: "", resume: null, notes: ""
+};
+
+test("driver roster rows are optional, but entered emails must be valid", () => {
+  const form = FORMS.courierApplication;
+  assert.deepEqual(validateForm(form, { ...courierBase, drivers: [] }), {});
+  assert.deepEqual(validateForm(form, { ...courierBase, drivers: [{ name: "Ann", email: "" }, { name: "", email: "" }] }), {});
+  assert.deepEqual(validateForm(form, { ...courierBase, drivers: [{ name: "Ann", email: "ann@example.com" }, { name: "Bo", email: "bo@example.com" }] }), {});
+  assert.equal(validateForm(form, { ...courierBase, drivers: [{ name: "Ann", email: "ann@example.com" }, { name: "Bo", email: "bo@" }] }).drivers, "Driver 2: enter a valid email address.");
+  assert.match(validateForm(form, { ...courierBase, drivers: [{ name: "x".repeat(151), email: "" }] }).drivers, /^Driver 1: use 150 characters/);
+  const tooMany = Array.from({ length: ROSTER_MAX_ROWS + 1 }, (_, i) => ({ name: `D${i}`, email: "" }));
+  assert.match(validateForm(form, { ...courierBase, drivers: tooMany }).drivers, /up to 20/);
+});
+
+test("driver roster is ignored unless the applicant has drivers", () => {
+  const form = FORMS.courierApplication;
+  const values = { ...courierBase, hasDrivers: "No, just me", driverCount: "", drivers: [{ name: "Ann", email: "not-an-email" }] };
+  assert.deepEqual(validateForm(form, values), {});
+  assert.equal(buildPayload("courierApplication", form, values, "/become-a-courier/").drivers, "");
+});
+
+test("driver roster is sent as a JSON array of trimmed, non-empty rows", () => {
+  const form = FORMS.courierApplication;
+  const values = { ...courierBase, drivers: [{ name: " Ann Lee ", email: " ann@example.com " }, { name: "", email: "" }, { name: "Bo", email: "" }] };
+  const payload = buildPayload("courierApplication", form, values, "/become-a-courier/");
+  assert.deepEqual(JSON.parse(payload.drivers), [{ name: "Ann Lee", email: "ann@example.com" }, { name: "Bo", email: "" }]);
+  assert.equal(buildPayload("courierApplication", form, { ...courierBase, drivers: [{ name: "", email: "" }] }, "/").drivers, "");
+});
+

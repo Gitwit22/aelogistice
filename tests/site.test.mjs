@@ -56,7 +56,9 @@ test("each form renders every schema field with an error slot", () => {
     const html = outputs.get(file);
     assert.ok(html.includes(`data-form="${type}"`), type);
     for (const field of FORMS[type].fields) {
-      assert.ok(html.includes(`name="${field.name}"`), `${type}.${field.name}`);
+      // Roster rows are added in the browser; the page carries their container.
+      const marker = field.type === "roster" ? `data-roster="${field.name}"` : `name="${field.name}"`;
+      assert.ok(html.includes(marker), `${type}.${field.name}`);
       assert.ok(html.includes(`id="${type}-${field.name}-error"`), `${type}.${field.name} error`);
     }
   }
@@ -102,3 +104,15 @@ test("output paths are stable", () => {
   assert.equal(outputPath({ path: "/" }), "index.html");
   assert.equal(outputPath({ path: "/services/" }), "services/index.html");
 });
+
+test("the courier form renders a hidden driver roster wired to the driver count", () => {
+  const html = outputs.get("become-a-courier/index.html");
+  const roster = html.match(/<fieldset class="[^"]*roster"[^>]*>/)?.[0] || "";
+  assert.match(roster, /data-roster="drivers"/);
+  assert.match(roster, /data-count-field="driverCount"/);
+  assert.match(roster, /data-max-rows="20"/);
+  assert.match(roster, /data-show-field="hasDrivers"/);
+  assert.match(roster, /data-show-value="Yes, I have drivers working under me"/);
+  assert.match(roster, /\shidden>/);
+});
+

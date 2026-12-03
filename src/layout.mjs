@@ -92,6 +92,17 @@ const renderField = (field, formType) => {
             </fieldset>`;
   }
 
+  if (field.type === "roster") {
+    // Rows are added by main.js to match the count field; hidden until showIf matches.
+    return `
+            <fieldset class="${wrapperClass} roster" id="${id}" data-roster="${field.name}" data-count-field="${field.countField}" data-max-rows="${field.maxRows}" data-show-field="${field.showIf.field}" data-show-value="${esc(field.showIf.value)}" aria-describedby="${describedBy}" hidden>
+              <legend>${esc(field.label)}${required}</legend>
+              <div class="roster-rows"></div>
+              <p class="field-help roster-overflow" hidden>Showing the first ${field.maxRows}. Please list any other drivers in Additional notes.</p>
+              ${hint}${error}
+            </fieldset>`;
+  }
+
   let control;
   if (field.type === "select") {
     const options = optionList(field).map((option) => `<option value="${esc(option.value)}"${option.slug ? ` data-slug="${option.slug}"` : ""}>${esc(option.value)}</option>`).join("");
